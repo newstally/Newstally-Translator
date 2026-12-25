@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-_SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?।॥])\\s+")
+_SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?।॥])\s+")
 
 
 def _split_long_unit(unit: str, max_chars: int) -> list[str]:
@@ -38,8 +38,8 @@ def chunk_text(text: str, max_chars: int = 420) -> list[str]:
     if not text or not text.strip():
         return []
     chunks: list[str] = []
-    for paragraph in re.split(r"\\n\\s*\\n", text.strip()):
-        paragraph = re.sub(r"\\s+", " ", paragraph).strip()
+    for paragraph in re.split(r"\n\s*\n", text.strip()):
+        paragraph = re.sub(r"\s+", " ", paragraph).strip()
         if not paragraph:
             continue
         sentences = [part.strip() for part in _SENTENCE_BOUNDARY.split(paragraph) if part.strip()]
