@@ -1,0 +1,48 @@
+cff-version: 1.2.0
+message: >-
+  If you use NewsTally Translator, cite the IndicTrans2 paper and preserve all
+  upstream model and dependency notices.
+title: "NewsTally Translator"
+type: software
+version: 0.1.0
+date-released: 2026-12-25
+authors:
+  - name: NewsTally
+    affiliation: NewsTally Media
+license: MIT
+repository-code: "https://github.com/newstally/Newstally-Translator"
+references:
+  - type: article
+    authors:
+      - family-names: Gala
+        given-names: Jay
+      - family-names: Chitale
+        given-names: Pranjal A.
+      - family-names: Raghavan
+        given-names: A. K.
+      - family-names: Gumma
+        given-names: Varun
+      - family-names: Doddapaneni
+        given-names: Sumanth
+      - family-names: Kumar
+        given-names: Aswanth
+      - family-names: Nawale
+        given-names: Janki Atul
+      - family-names: Sujatha
+        given-names: Anupama
+      - family-names: Puduppully
+        given-names: Ratish
+      - family-names: Raghavan
+        given-names: Vivek
+      - family-names: Kumar
+        given-names: Pratyush
+      - family-names: Khapra
+        given-names: Mitesh M.
+      - family-names: Dabre
+        given-names: Raj
+      - family-names: Kunchukuttan
+        given-names: Anoop
+    title: "IndicTrans2: Towards High-Quality and Accessible Machine Translation Models for all 22 Scheduled Indian Languages"
+    journal: Transactions on Machine Learning Research
+    year: 2023
+    url: "https://openreview.net/forum?id=vfT4YuzAYA"
