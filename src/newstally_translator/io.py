@@ -31,6 +31,6 @@ def read_jsonl(path: str | Path) -> Iterator[dict[str, Any]]:
 def write_jsonl(path: str | Path, records: Iterator[dict[str, Any]]) -> None:
     output_path = Path(path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with output_path.open("w", encoding="utf-8", newline="\\n") as handle:
+    with output_path.open("w", encoding="utf-8", newline="\n") as handle:
         for record in records:
-            handle.write(json.dumps(record, ensure_ascii=False) + "\\n")
+            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
