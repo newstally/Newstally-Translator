@@ -1,0 +1,9 @@
+# Local-only examples. Never put real credentials in this file or commit them.
+# IndicTrans2 model access (only if the selected Hugging Face model requires it).
+HF_TOKEN=
+
+# Backblaze B2 credentials belong ONLY in the Cloudflare Worker secrets,
+# not in this local file or a public GitHub Actions workflow.
+# B2_KEY_ID=
+# B2_APPLICATION_KEY=
+# TRANSLATION_INGEST_TOKEN=
