@@ -1,6 +1,6 @@
 # NewsTally Translator
 
-Open-source, CPU-first batch translation tooling for NewsTally, powered by the official distilled **AI4Bharat IndicTrans2** checkpoints. The first release is a Python CLI plus a manual GitHub Actions batch workflow. It is intentionally not connected to Cloudflare, D1, R2, a website, or the NewsTally Android app.
+Open-source, CPU-first translation tooling for NewsTally, powered by the official distilled **AI4Bharat IndicTrans2** checkpoints. The repository contains a Python CLI, a public-example batch workflow, and the code for NewsTally's private Backblaze B2 translation gateway and queue runner. Private article text is handled only at runtime and is never committed to this public repository.
 
 > **Public-repository warning:** files committed here, workflow logs, and workflow artifacts may be visible to the public. Only place text in `examples/` or `data/public/` that you are allowed to publish. Do not put confidential, embargoed, private, personal, or customer data in this repo.
 
@@ -128,10 +128,11 @@ This CLI includes the 22 scheduled languages and additional official script IDs 
 
 ## Project boundaries (initial release)
 
-- No Cloudflare Worker, D1, R2, KV, Pages, or Durable Objects.
-- No deployed public HTTP translation API.
-- No NewsTally article crawler, content database, or app/site integration.
+- The private gateway uses a Cloudflare Worker + D1 only for authenticated ingestion and small queue metadata; article text and translations are stored in private Backblaze B2, not R2.
+- The public Worker read endpoint serves completed translations only; there is no anonymous public ingest or inference endpoint.
+- No NewsTally article crawler or external-site content database is included.
 - No model weights, training corpora, evaluation corpora, or private news content committed to Git.
+- The private queue workflow currently defaults to English → Hindi to validate the end-to-end path with a small compute budget; additional target languages can be enabled explicitly.
 - No model fine-tuning or training job; this repository runs inference only.
 
 Machine translation can mistranslate names, numbers, quotations, legal terms, political statements and context. A fluent editor must review translated news before publication. The model does not establish truth, grant rights to source text or replace fact-checking.
