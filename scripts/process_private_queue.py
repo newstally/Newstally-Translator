@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Process one private translation job without persisting article text in GitHub."""
+"""Claim/process one private translation job without exposing article text in logs."""
 from __future__ import annotations
 
 import json
@@ -8,7 +8,6 @@ import subprocess
 import sys
 import tempfile
 import urllib.error
-import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -24,24 +23,42 @@ def request_json(url: str, token: str, method: str = "GET", payload: dict | None
             raw = response.read()
             return json.loads(raw.decode("utf-8")) if raw else {}
     except urllib.error.HTTPError as exc:
-        # Never print the response body: it may contain article text.
         raise RuntimeError(f"gateway_http_{exc.code}") from None
 
 
-def main() -> int:
+def write_output(name: str, value: str) -> None:
+    output_path = os.environ.get("GITHUB_OUTPUT")
+    if output_path:
+        with open(output_path, "a", encoding="utf-8") as handle:
+            handle.write(f"{name}={value}\n")
+
+
+def claim_job(destination: Path) -> int:
     base = os.environ["TRANSLATION_GATEWAY_URL"].rstrip("/")
     token = os.environ["TRANSLATION_INGEST_TOKEN"]
-    claimed = request_json(base + "/internal/claim", token)
-    job = claimed.get("job")
+    result = request_json(base + "/internal/claim", token)
+    job = result.get("job")
     if not job:
-        print("No eligible article translation jobs.")
+        write_output("has_job", "false")
+        print("No eligible translation jobs.")
         return 0
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(job, ensure_ascii=False), encoding="utf-8")
+    write_output("has_job", "true")
+    print("Claimed one eligible translation job.")
+    return 0
 
+
+def process_job(job_path: Path) -> int:
+    base = os.environ["TRANSLATION_GATEWAY_URL"].rstrip("/")
+    token = os.environ["TRANSLATION_INGEST_TOKEN"]
+    job = json.loads(job_path.read_text(encoding="utf-8"))
     job_id = str(job["job_id"])
     source = str(job["source_lang"])
     target = str(job["target_lang"])
     source_record = job.get("source") or {}
     source_fields = {key: str(source_record.get(key) or "") for key in ("title", "summary", "body")}
+
     try:
         if not source_fields["body"].strip():
             raise RuntimeError("empty_source_article")
@@ -82,13 +99,27 @@ def main() -> int:
         print("Translation stored in private Backblaze B2.")
         return 0
     except Exception as exc:
-        code = str(exc)[:80] if str(exc) else "translation_failed"
+        code = str(exc)[:80] if isinstance(exc, RuntimeError) else type(exc).__name__
         try:
             request_json(base + "/internal/fail", token, "POST", {"job_id": job_id, "error_code": code})
         except Exception:
             pass
         print("Translation job failed; no article content was written to workflow logs.")
         return 1
+
+
+def main() -> int:
+    if len(sys.argv) < 3:
+        print("Usage: process_private_queue.py claim <job.json> | process <job.json>")
+        return 2
+    mode = sys.argv[1]
+    path = Path(sys.argv[2])
+    if mode == "claim":
+        return claim_job(path)
+    if mode == "process":
+        return process_job(path)
+    print("Unknown command.")
+    return 2
 
 
 if __name__ == "__main__":
