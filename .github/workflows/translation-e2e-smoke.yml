@@ -30,6 +30,20 @@ jobs:
           test -n "$TRANSLATION_INGEST_TOKEN" || { echo "::error::TRANSLATION_INGEST_TOKEN is missing"; exit 1; }
           test -n "$HF_TOKEN" || { echo "::error::HF_TOKEN is missing"; exit 1; }
           echo "Required credentials are configured (values are not displayed)."
+      - name: Probe deployed translation gateway health
+        run: |
+          python - <<'PY'
+          import urllib.error, urllib.request
+          url = "https://newstally-translation-gateway.newstallyofficial.workers.dev/health"
+          try:
+              with urllib.request.urlopen(url, timeout=30) as response:
+                  print("Gateway health HTTP status:", response.status)
+                  print("Gateway health response:", response.read().decode("utf-8")[:1000])
+          except urllib.error.HTTPError as exc:
+              print("Gateway health HTTP status:", exc.code)
+              print("Gateway health response:", exc.read().decode("utf-8", "replace")[:1000])
+              raise
+          PY
       - name: Ingest synthetic smoke-test article into private B2 queue
         id: ingest
         env:
@@ -54,9 +68,14 @@ jobs:
               headers={"Authorization": "Bearer " + os.environ["TRANSLATION_INGEST_TOKEN"], "Content-Type": "application/json"},
               method="POST"
           )
-          with urllib.request.urlopen(request, timeout=90) as response:
-              result = json.loads(response.read().decode("utf-8"))
-              assert response.status == 202 and result.get("accepted") is True
+          try:
+              with urllib.request.urlopen(request, timeout=90) as response:
+                  result = json.loads(response.read().decode("utf-8"))
+                  assert response.status == 202 and result.get("accepted") is True
+          except urllib.error.HTTPError as exc:
+              print("Gateway ingest HTTP status:", exc.code)
+              print("Gateway ingest response:", exc.read().decode("utf-8", "replace")[:1000])
+              raise
           print("Synthetic article accepted into the private translation queue.")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write("article_id=" + payload["article_id"] + "\n")
