@@ -14,7 +14,7 @@ This service is separate from the public examples workflow. It accepts only newl
 
 GitHub Actions secrets: `HF_TOKEN`, `TRANSLATION_INGEST_TOKEN`.
 
-Cloudflare Worker bindings: `DB`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `TRANSLATION_INGEST_TOKEN`, `B2_BUCKET_ID`, `B2_BUCKET_NAME`, `B2_ENDPOINT`, `B2_REGION`, `B2_PREFIX`, and optional `DEFAULT_TARGET_LANGUAGES` (defaults to `hin`).
+Cloudflare Worker bindings: `DB`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `TRANSLATION_INGEST_TOKEN`, `FIREBASE_WEB_API_KEY`, `B2_BUCKET_ID`, `B2_BUCKET_NAME`, `B2_ENDPOINT`, `B2_REGION`, `B2_PREFIX`, and optional `DEFAULT_TARGET_LANGUAGES` (defaults to `hin`).
 
 ## API
 
@@ -29,6 +29,6 @@ Target language aliases follow `src/newstally_translator/languages.py`. Default 
 
 ## Site integration
 
-A trusted server-side publisher must call `POST /v1/ingest` after a successful Firestore write. Do not call it directly from browser JavaScript because that would expose the ingestion token. Configure a server-side Netlify function with the gateway URL and token, and have the authenticated NewsTally admin publishing flow invoke that function with the new Firestore article ID and exact saved article body.
+A trusted server-side publisher calls `POST /v1/ingest` after a successful Firestore write. The gateway validates a Firebase ID token against Firebase Auth and accepts only the verified NewsTally admin account. The Netlify function first verifies the same admin token and reads the saved article from Firestore; browser code never receives the gateway's internal queue token.
 
 The Android app consumes the same public read endpoint as the website. No separate Android translation storage is required.
