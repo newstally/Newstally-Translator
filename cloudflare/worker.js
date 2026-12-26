@@ -18,7 +18,7 @@ function authorized(request, env) {
 async function firebaseAdminAuthorized(request, env) {
   if (authorized(request, env)) return true;
   const header = request.headers.get('authorization') || '';
-  const token = header.replace(/^Bearer\\s+/i, '');
+  const token = header.replace(/^Bearer\s+/i, '');
   if (!token || !env.FIREBASE_WEB_API_KEY) return false;
   const response = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(env.FIREBASE_WEB_API_KEY), {
     method: 'POST',
