@@ -148,9 +148,30 @@ def process_job(job_path: Path) -> int:
         return 1
 
 
+def drain_jobs(first_job_path: Path, max_jobs: int = 5) -> int:
+    """Process the already-claimed job, then claim and process a bounded queue batch."""
+    if max_jobs < 1 or max_jobs > 20:
+        raise ValueError("max_jobs must be between 1 and 20")
+    processed = 0
+    failures = 0
+    for index in range(max_jobs):
+        if index:
+            first_job_path.unlink(missing_ok=True)
+            claim_job(first_job_path)
+            if not first_job_path.is_file():
+                break
+        result = process_job(first_job_path)
+        processed += 1
+        if result != 0:
+            failures += 1
+        first_job_path.unlink(missing_ok=True)
+    print(f"Queue batch finished: {processed} job(s) processed; {failures} failed.")
+    return 1 if failures else 0
+
+
 def main() -> int:
     if len(sys.argv) < 3:
-        print("Usage: process_private_queue.py claim <job.json> | process <job.json>")
+        print("Usage: process_private_queue.py claim <job.json> | process <job.json> | drain <job.json> [max_jobs]")
         return 2
     mode = sys.argv[1]
     path = Path(sys.argv[2])
@@ -158,6 +179,9 @@ def main() -> int:
         return claim_job(path)
     if mode == "process":
         return process_job(path)
+    if mode == "drain":
+        maximum = int(sys.argv[3]) if len(sys.argv) > 3 else 5
+        return drain_jobs(path, maximum)
     print("Unknown command.")
     return 2
 

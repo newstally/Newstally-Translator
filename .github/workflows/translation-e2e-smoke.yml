@@ -138,11 +138,16 @@ jobs:
           python - <<'PY'
           import json, os, urllib.request
           url = os.environ["TRANSLATION_GATEWAY_URL"].rstrip("/") + "/v1/articles/" + os.environ["ARTICLE_ID"] + "?lang=hin"
-          request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "NewsTally-Translator/1.0"})
-          with urllib.request.urlopen(request, timeout=90) as response:
-              result = json.loads(response.read().decode("utf-8"))
+          cache_statuses = []
+          result = None
+          for _ in range(2):
+              request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "NewsTally-Translator/1.0"})
+              with urllib.request.urlopen(request, timeout=90) as response:
+                  result = json.loads(response.read().decode("utf-8"))
+                  cache_statuses.append(response.headers.get("CF-Cache-Status", "not-exposed"))
           assert result.get("target_language") == "hin"
           assert result.get("translated_title", "").strip()
           assert result.get("translated_body", "").strip()
           print("PASS: Hindi title and body were read back from private B2 through the public translation endpoint.")
+          print("Worker Cache response statuses for two consecutive reads:", ", ".join(cache_statuses))
           PY
