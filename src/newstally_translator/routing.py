@@ -19,7 +19,7 @@ MODELS: dict[str, ModelSpec] = {
     "en_indic": ModelSpec(
         key="en_indic",
         repo_id="ai4bharat/indictrans2-en-indic-dist-200M",
-        revision="65a5cec63d3352a85254726d3f964dd3f9cd1833",
+        revision="a905303e32b8af14ec00c35afd92f2aa3c9f3b2c",
         direction="English to an Indic language",
     ),
     "indic_en": ModelSpec(
