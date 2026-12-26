@@ -22,7 +22,7 @@ async function firebaseAdminAuthorized(request, env) {
   if (!token || !env.FIREBASE_WEB_API_KEY) return false;
   const response = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(env.FIREBASE_WEB_API_KEY), {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', referer: 'https://newstally.in/' },
     body: JSON.stringify({ idToken: token }),
   });
   if (!response.ok) return false;
