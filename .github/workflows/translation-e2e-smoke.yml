@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/translation-e2e-smoke.yml"
       - "scripts/process_private_queue.py"
+      - "requirements-inference-cpu.txt"
   workflow_dispatch:
 
 permissions:
