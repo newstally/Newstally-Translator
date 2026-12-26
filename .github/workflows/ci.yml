@@ -23,4 +23,5 @@ jobs:
       - run: python -m pip install --no-deps -e .
       - run: python -m pytest
       - run: python -m py_compile scripts/process_private_queue.py
+      - run: node --check cloudflare/worker.js
       - run: nt-translator languages
