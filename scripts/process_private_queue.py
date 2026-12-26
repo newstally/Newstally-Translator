@@ -16,7 +16,7 @@ def request_json(url: str, token: str, method: str = "GET", payload: dict | None
     data = None if payload is None else json.dumps(payload, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(
         url, data=data, method=method,
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json", "User-Agent": "NewsTally-Translator/1.0"},
     )
     try:
         with urllib.request.urlopen(req, timeout=90) as response:
