@@ -203,7 +203,7 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(request) });
     if (url.pathname === "/health" && request.method === "GET") {
-      const ready = !!(env.DB && env.B2_KEY_ID && env.B2_APPLICATION_KEY && env.TRANSLATION_INGEST_TOKEN && env.B2_BUCKET_ID);
+      const ready = !!(env.DB && env.B2_KEY_ID && env.B2_APPLICATION_KEY && env.TRANSLATION_INGEST_TOKEN && env.B2_BUCKET_ID && env.FIREBASE_WEB_API_KEY);
       return json({ service: "NewsTally Translation Gateway", status: ready ? "ready" : "configuration_missing", ready, storage: "Backblaze B2", window_hours: 2 });
     }
     if (url.pathname === "/v1/ingest" && request.method === "POST") {
