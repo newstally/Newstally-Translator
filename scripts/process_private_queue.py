@@ -30,7 +30,7 @@ def write_output(name: str, value: str) -> None:
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
         with open(output_path, "a", encoding="utf-8") as handle:
-            handle.write(f"{name}={value}\n")
+            handle.write(f"{name}={value}\\n")
 
 
 def claim_job(destination: Path) -> int:
@@ -66,7 +66,7 @@ def process_job(job_path: Path) -> int:
             input_path = Path(tmp) / "input.jsonl"
             output_path = Path(tmp) / "output.jsonl"
             input_path.write_text(
-                "".join(json.dumps({"id": field, "text": value}, ensure_ascii=False) + "\n"
+                "".join(json.dumps({"id": field, "text": value}, ensure_ascii=False) + "\\n"
                         for field, value in source_fields.items() if value.strip()),
                 encoding="utf-8",
             )
@@ -94,7 +94,7 @@ def process_job(job_path: Path) -> int:
                     raise RuntimeError("model_sentencepiece_dependency_error")
                 if "protobuf" in diagnostic:
                     raise RuntimeError("model_protobuf_compatibility_error")
-                # Log only safe traceback structure and a tightly allowlisted KeyError key.
+                # Log only safe traceback structure and explicitly allowlisted identifiers.
                 # Never log exception messages, source text, or unrestricted stderr.
                 import re
                 stderr_text = result.stderr or ""
@@ -105,8 +105,13 @@ def process_job(job_path: Path) -> int:
                     safe_frames = [f"{name}:{line}:{function}" for name, line, function in frames[-4:]]
                     print("Safe inference traceback: " + " > ".join(safe_frames))
                 if safe_type == "KeyError":
-                    keys = re.findall(r"(?m)^KeyError: ['\\\"]([^'\\\"]{1,64})['\\\"]", stderr_text)
-                    allowed_keys = {"input_ids", "attention_mask", "token_type_ids", "model_type", "architectures", "auto_map", "tokenizer_class", "vocab_file", "src_lang", "tgt_lang", "lang_code_to_id", "decoder_start_token_id"}
+                    keys = re.findall(r"""(?m)^KeyError: ['"]([^'"]{1,64})['"]""", stderr_text)
+                    allowed_keys = {
+                        "input_ids", "attention_mask", "token_type_ids", "model_type",
+                        "architectures", "auto_map", "tokenizer_class", "vocab_file",
+                        "src_lang", "tgt_lang", "lang_code_to_id", "decoder_start_token_id",
+                        "<unk>", "<pad>", "</s>", "<s>",
+                    }
                     if keys and keys[-1] in allowed_keys:
                         print("Safe KeyError key: " + keys[-1])
                 allowed_types = {"RuntimeError", "ValueError", "TypeError", "ImportError", "AttributeError", "OSError", "KeyError", "AssertionError"}
