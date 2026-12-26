@@ -88,6 +88,19 @@ def process_job(job_path: Path) -> int:
                     raise RuntimeError("runner_memory_limit_exceeded")
                 if "connection" in diagnostic or "timeout" in diagnostic or "temporarily unavailable" in diagnostic:
                     raise RuntimeError("model_download_network_error")
+                if "numpy" in diagnostic and ("_array_api" in diagnostic or "not available" in diagnostic or "multiarray" in diagnostic):
+                    raise RuntimeError("model_numpy_compatibility_error")
+                if "sentencepiece" in diagnostic:
+                    raise RuntimeError("model_sentencepiece_dependency_error")
+                if "protobuf" in diagnostic:
+                    raise RuntimeError("model_protobuf_compatibility_error")
+                # Preserve only a safe exception class, never the exception message or article text.
+                import re
+                exception_types = re.findall(r"(?m)^([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception)):", result.stderr or "")
+                safe_type = exception_types[-1] if exception_types else "Unknown"
+                allowed_types = {"RuntimeError", "ValueError", "TypeError", "ImportError", "AttributeError", "OSError", "KeyError", "AssertionError"}
+                if safe_type in allowed_types:
+                    raise RuntimeError(f"model_inference_runtime_{safe_type.lower()}")
                 raise RuntimeError("model_inference_runtime_error")
             if not output_path.is_file():
                 raise RuntimeError("model_output_file_missing")
