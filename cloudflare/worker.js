@@ -6,7 +6,7 @@ const encoder = new TextEncoder();
 const WINDOW_MS = 2 * 60 * 60 * 1000;
 const LANGS = new Set(["asm","ben","brx","doi","kas-arab","kas-deva","pan","san","mai","mal","sat","snd-arab","snd-deva","mar","mni-beng","tam","mni-mtei","tel","gom","guj","hin","npi","urd","kan","ory"]);
 const cors = (request, methods = "GET, POST, OPTIONS") => ({
-  "access-control-allow-origin": request.headers.get("origin") || "*",
+  "access-control-allow-origin": "*",
   "access-control-allow-methods": methods,
   "access-control-allow-headers": "content-type, authorization",
   "vary": "Origin",
@@ -99,7 +99,7 @@ async function handleClaim(request, env) {
     "SELECT job_id, article_id, target_lang, source_lang, source_object_key, source_published_at_ms, attempts FROM translation_jobs WHERE source_published_at_ms >= ? AND source_published_at_ms <= ? AND (status = 'pending' OR (status = 'processing' AND lease_until_ms < ?)) ORDER BY created_at_ms ASC LIMIT 1"
   ).bind(cutoff, now + 5 * 60 * 1000, now).first();
   if (!job) return json({ job: null });
-  const leaseUntil = now + 15 * 60 * 1000;
+  const leaseUntil = now + 60 * 60 * 1000;
   const update = await env.DB.prepare(
     "UPDATE translation_jobs SET status = 'processing', attempts = attempts + 1, lease_until_ms = ?, updated_at_ms = ? WHERE job_id = ? AND (status = 'pending' OR lease_until_ms < ?)"
   ).bind(leaseUntil, now, job.job_id, now).run();
@@ -121,7 +121,7 @@ async function handleComplete(request, env) {
   }
   if ([body.translated_title, body.translated_summary, body.translated_body].some(value => String(value || "").length > 120000)) return json({ error: "translation_too_large" }, 413);
   const job = await env.DB.prepare("SELECT * FROM translation_jobs WHERE job_id = ?").bind(body.job_id).first();
-  if (!job || !withinWindow(Number(job.source_published_at_ms))) return json({ error: "job_not_eligible" }, 404);
+  if (!job || job.status !== "processing" || Number(job.lease_until_ms) < Date.now()) return json({ error: "job_not_eligible" }, 404);
   const translatedAt = Date.now();
   const key = objectKey(env, "articles/" + job.article_id + "/" + job.target_lang + ".json");
   const record = {
@@ -157,15 +157,28 @@ async function handleFail(request, env) {
     .bind(status, String(body.error_code || "translation_failed").slice(0, 80), now, body.job_id).run();
   return json({ recorded: true, status });
 }
+function urlForArticle(requestUrl, articleId, lang) {
+  const url = new URL(requestUrl);
+  url.pathname = "/v1/articles/" + encodeURIComponent(articleId);
+  url.search = "?lang=" + encodeURIComponent(lang);
+  return url.toString();
+}
 async function handleRead(request, env, articleId) {
   const lang = new URL(request.url).searchParams.get("lang") || "hin";
   if (!safeId(articleId) || !LANGS.has(lang)) return json({ error: "not_found" }, 404, cors(request));
+  const cacheKey = new Request(urlForArticle(request.url, articleId, lang), { method: "GET" });
+  try {
+    const cached = await caches.default.match(cacheKey);
+    if (cached) return cached;
+  } catch {}
   const row = await env.DB.prepare("SELECT object_key FROM article_translations WHERE article_id = ? AND target_lang = ? AND status = 'ready'")
     .bind(articleId, lang).first();
   if (!row) return json({ error: "translation_not_found" }, 404, { ...cors(request), "cache-control": "public, max-age=30" });
   try {
     const record = await b2Download(env, row.object_key);
-    return json(record, 200, { ...cors(request), "cache-control": "public, max-age=300, stale-while-revalidate=600" });
+    const response = json(record, 200, { ...cors(request), "cache-control": "public, max-age=300, s-maxage=300, stale-while-revalidate=600" });
+    try { await caches.default.put(cacheKey, response.clone()); } catch {}
+    return response;
   } catch {
     return json({ error: "translation_storage_unavailable" }, 503, cors(request));
   }
