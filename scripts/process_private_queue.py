@@ -162,9 +162,12 @@ def drain_jobs(first_job_path: Path, max_jobs: int = 5) -> int:
                 break
         result = process_job(first_job_path)
         processed += 1
+        first_job_path.unlink(missing_ok=True)
         if result != 0:
             failures += 1
-        first_job_path.unlink(missing_ok=True)
+            # Do not reclaim the same failed job repeatedly in one batch. The
+            # next scheduled or event-triggered run will retry it safely.
+            break
     print(f"Queue batch finished: {processed} job(s) processed; {failures} failed.")
     return 1 if failures else 0
 
