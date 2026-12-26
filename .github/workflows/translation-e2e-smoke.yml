@@ -35,8 +35,9 @@ jobs:
           python - <<'PY'
           import urllib.error, urllib.request
           url = "https://newstally-translation-gateway.newstallyofficial.workers.dev/health"
+          request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"})
           try:
-              with urllib.request.urlopen(url, timeout=30) as response:
+              with urllib.request.urlopen(request, timeout=30) as response:
                   print("Gateway health HTTP status:", response.status)
                   print("Gateway health response:", response.read().decode("utf-8")[:1000])
           except urllib.error.HTTPError as exc:
@@ -65,7 +66,7 @@ jobs:
           request = urllib.request.Request(
               os.environ["TRANSLATION_GATEWAY_URL"].rstrip("/") + "/v1/ingest",
               data=json.dumps(payload).encode("utf-8"),
-              headers={"Authorization": "Bearer " + os.environ["TRANSLATION_INGEST_TOKEN"], "Content-Type": "application/json"},
+              headers={"Authorization": "Bearer " + os.environ["TRANSLATION_INGEST_TOKEN"], "Content-Type": "application/json", "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"},
               method="POST"
           )
           try:
