@@ -94,10 +94,26 @@ def process_job(job_path: Path) -> int:
                     raise RuntimeError("model_sentencepiece_dependency_error")
                 if "protobuf" in diagnostic:
                     raise RuntimeError("model_protobuf_compatibility_error")
-                # Preserve only a safe exception class, never the exception message or article text.
+                # Log only safe traceback structure and explicitly allowlisted identifiers.
+                # Never log exception messages, source text, or unrestricted stderr.
                 import re
-                exception_types = re.findall(r"(?m)^([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception)):", result.stderr or "")
+                stderr_text = result.stderr or ""
+                exception_types = re.findall(r"(?m)^([A-Za-z_][A-Za-z0-9_]*(?:Error|Exception)):", stderr_text)
                 safe_type = exception_types[-1] if exception_types else "Unknown"
+                frames = re.findall(r'File "[^"]*/([^/"]+)", line ([0-9]+), in ([A-Za-z_][A-Za-z0-9_]*)', stderr_text)
+                if frames:
+                    safe_frames = [f"{name}:{line}:{function}" for name, line, function in frames[-4:]]
+                    print("Safe inference traceback: " + " > ".join(safe_frames))
+                if safe_type == "KeyError":
+                    keys = re.findall(r"""(?m)^KeyError: ['"]([^'"]{1,64})['"]""", stderr_text)
+                    allowed_keys = {
+                        "input_ids", "attention_mask", "token_type_ids", "model_type",
+                        "architectures", "auto_map", "tokenizer_class", "vocab_file",
+                        "src_lang", "tgt_lang", "lang_code_to_id", "decoder_start_token_id",
+                        "<unk>", "<pad>", "</s>", "<s>",
+                    }
+                    if keys and keys[-1] in allowed_keys:
+                        print("Safe KeyError key: " + keys[-1])
                 allowed_types = {"RuntimeError", "ValueError", "TypeError", "ImportError", "AttributeError", "OSError", "KeyError", "AssertionError"}
                 if safe_type in allowed_types:
                     raise RuntimeError(f"model_inference_runtime_{safe_type.lower()}")
