@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - ".github/workflows/translation-e2e-smoke.yml"
+      - "scripts/process_private_queue.py"
   workflow_dispatch:
 
 permissions:
@@ -119,7 +120,7 @@ jobs:
           python - <<'PY'
           import json, os, urllib.request
           url = os.environ["TRANSLATION_GATEWAY_URL"].rstrip("/") + "/v1/articles/" + os.environ["ARTICLE_ID"] + "?lang=hin"
-          request = urllib.request.Request(url, headers={"Accept": "application/json"})
+          request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "NewsTally-Translator/1.0"})
           with urllib.request.urlopen(request, timeout=90) as response:
               result = json.loads(response.read().decode("utf-8"))
           assert result.get("target_language") == "hin"
