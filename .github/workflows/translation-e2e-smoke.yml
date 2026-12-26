@@ -5,9 +5,17 @@ on:
     paths:
       - ".github/workflows/translation-e2e-smoke.yml"
       - "scripts/process_private_queue.py"
+      - "src/newstally_translator/routing.py"
       - "requirements-inference-cpu.txt"
       - "pyproject.toml"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/translation-e2e-smoke.yml"
+      - "scripts/process_private_queue.py"
+      - "src/newstally_translator/routing.py"
       - "requirements-inference-cpu.txt"
+      - "pyproject.toml"
   workflow_dispatch:
 
 permissions:
@@ -19,6 +27,7 @@ concurrency:
 
 jobs:
   smoke-test:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -97,7 +106,7 @@ jobs:
           import json, sys
           job = json.load(open(sys.argv[1], encoding="utf-8"))
           with open(sys.argv[2], "a", encoding="utf-8") as out:
-              out.write("article_id=" + str(job["article_id"]) + "\\n")
+              out.write("article_id=" + str(job["article_id"]) + "\n")
           PY
           echo "has_job=true" >> "$GITHUB_OUTPUT"
       - name: Install CPU inference runtime
