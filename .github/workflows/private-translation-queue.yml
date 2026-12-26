@@ -39,10 +39,10 @@ jobs:
           path: ~/.cache/huggingface/hub
           key: indictrans2-cpu-${{ runner.os }}-${{ hashFiles('requirements-inference-cpu.txt') }}
           restore-keys: indictrans2-cpu-${{ runner.os }}-
-      - name: Process claimed private article
+      - name: Drain up to five eligible private articles
         if: steps.claim.outputs.has_job == 'true'
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           TRANSLATION_INGEST_TOKEN: ${{ secrets.TRANSLATION_INGEST_TOKEN }}
           TRANSLATION_GATEWAY_URL: https://newstally-translation-gateway.newstallyofficial.workers.dev
-        run: python scripts/process_private_queue.py process "$RUNNER_TEMP/newstally-translation-job.json"
+        run: python scripts/process_private_queue.py drain "$RUNNER_TEMP/newstally-translation-job.json" 5
