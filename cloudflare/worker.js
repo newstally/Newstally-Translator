@@ -203,8 +203,31 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(request) });
     if (url.pathname === "/health" && request.method === "GET") {
-      const ready = !!(env.DB && env.B2_KEY_ID && env.B2_APPLICATION_KEY && env.TRANSLATION_INGEST_TOKEN && env.B2_BUCKET_ID && env.FIREBASE_WEB_API_KEY);
-      return json({ service: "NewsTally Translation Gateway", status: ready ? "ready" : "configuration_missing", ready, storage: "Backblaze B2", window_hours: 2 });
+      const configured = !!(env.DB && env.B2_KEY_ID && env.B2_APPLICATION_KEY && env.TRANSLATION_INGEST_TOKEN && env.B2_BUCKET_ID && env.FIREBASE_WEB_API_KEY);
+      if (!configured) return json({ service: "NewsTally Translation Gateway", status: "configuration_missing", ready: false, window_hours: 2 }, 503);
+      try {
+        const [auth, database] = await Promise.all([
+          b2Authorize(env),
+          env.DB.prepare("SELECT 1 AS ok").first(),
+        ]);
+        const allowedBucket = auth.allowed && auth.allowed.bucketId;
+        if (allowedBucket && allowedBucket !== env.B2_BUCKET_ID) throw new Error("b2_bucket_scope_mismatch");
+        const storage = auth.apiInfo.storageApi;
+        const uploadProbe = await fetch(storage.apiUrl + "/b2api/v3/b2_get_upload_url", {
+          method: "POST",
+          headers: { authorization: auth.authorizationToken, "content-type": "application/json" },
+          body: JSON.stringify({ bucketId: env.B2_BUCKET_ID }),
+        });
+        if (!uploadProbe.ok) throw new Error("b2_write_permission_missing");
+        const readProbe = await fetch(storage.downloadUrl + "/file/" + encodeURIComponent(env.B2_BUCKET_NAME) + "/" + encodeURIComponent(objectKey(env, "_health-probe")), {
+          headers: { authorization: auth.authorizationToken },
+        });
+        if (readProbe.status !== 404 && !readProbe.ok) throw new Error("b2_read_permission_missing");
+        if (readProbe.body) await readProbe.body.cancel();
+        return json({ service: "NewsTally Translation Gateway", status: "ready", ready: true, storage: "Backblaze B2", storage_read: "ok", storage_write: "ok", database: database ? "ok" : "unavailable", window_hours: 2 });
+      } catch {
+        return json({ service: "NewsTally Translation Gateway", status: "dependency_check_failed", ready: false, storage_read: "unverified", storage_write: "unverified", database: "unverified", window_hours: 2 }, 503);
+      }
     }
     if (url.pathname === "/v1/ingest" && request.method === "POST") {
       try { return await handleIngest(request, env); } catch { return json({ error: "ingest_failed" }, 502); }
