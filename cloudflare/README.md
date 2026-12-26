@@ -16,6 +16,10 @@ GitHub Actions secrets: `HF_TOKEN`, `TRANSLATION_INGEST_TOKEN`.
 
 Cloudflare Worker bindings: `DB`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `TRANSLATION_INGEST_TOKEN`, `FIREBASE_WEB_API_KEY`, `B2_BUCKET_ID`, `B2_BUCKET_NAME`, `B2_ENDPOINT`, `B2_REGION`, `B2_PREFIX`, and optional `DEFAULT_TARGET_LANGUAGES` (defaults to `hin`).
 
+## D1 migration
+
+Apply `cloudflare/migrations/0001_translation_queue.sql` once to the bound `newstally_db` database before enabling ingestion. The migration is idempotent and creates only queue/index metadata; it does not store article text.
+
 ## API
 
 - `POST /v1/ingest` — authenticated; body fields: `article_id`, `title`, `summary`, `body`, `source_language`, `target_languages`, `published_at_ms`.
