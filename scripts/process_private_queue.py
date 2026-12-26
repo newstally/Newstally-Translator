@@ -40,36 +40,43 @@ def main() -> int:
     job_id = str(job["job_id"])
     source = str(job["source_lang"])
     target = str(job["target_lang"])
-    text = str(job["text"])
+    source_record = job.get("source") or {}
+    source_fields = {key: str(source_record.get(key) or "") for key in ("title", "summary", "body")}
+    if not source_fields["body"].strip():
+        raise RuntimeError("empty_source_article")
     try:
         with tempfile.TemporaryDirectory(prefix="nt-translation-") as tmp:
             input_path = Path(tmp) / "input.jsonl"
             output_path = Path(tmp) / "output.jsonl"
             input_path.write_text(
-                json.dumps({"id": job_id, "text": text}, ensure_ascii=False) + "\n",
+                "".join(json.dumps({"id": field, "text": value}, ensure_ascii=False) + "\\n"
+                        for field, value in source_fields.items() if value.strip()),
                 encoding="utf-8",
             )
             result = subprocess.run(
                 [
                     "nt-translator", "batch", "--input", str(input_path),
                     "--output", str(output_path), "--source", source,
-                    "--target", target, "--batch-size", "1",
+                    "--target", target, "--batch-size", "3",
                 ],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False,
             )
             if result.returncode != 0 or not output_path.is_file():
                 raise RuntimeError("model_inference_failed")
-            translated = json.loads(output_path.read_text(encoding="utf-8").splitlines()[0])
-            translated_text = str(translated.get("translated_text", "")).strip()
-            if not translated_text:
+            outputs = [json.loads(line) for line in output_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+            translated = {str(row.get("id")): str(row.get("translated_text") or "").strip() for row in outputs}
+            if not translated.get("body"):
                 raise RuntimeError("empty_translation")
+            model = outputs[0] if outputs else {}
             request_json(
                 base + "/internal/complete", token, "POST",
                 {
                     "job_id": job_id,
-                    "translated_text": translated_text,
-                    "model_id": translated.get("model_id", "ai4bharat/indictrans2"),
-                    "model_revision": translated.get("model_revision", ""),
+                    "translated_title": translated.get("title", ""),
+                    "translated_summary": translated.get("summary", ""),
+                    "translated_body": translated["body"],
+                    "model_id": model.get("model_id", "ai4bharat/indictrans2"),
+                    "model_revision": model.get("model_revision", ""),
                 },
             )
         print("Translation stored in private Backblaze B2.")
