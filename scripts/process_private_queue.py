@@ -78,8 +78,19 @@ def process_job(job_path: Path) -> int:
                 ],
                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False,
             )
-            if result.returncode != 0 or not output_path.is_file():
-                raise RuntimeError("model_inference_failed")
+            if result.returncode != 0:
+                diagnostic = (result.stderr or "").lower()
+                if "gated" in diagnostic or "401 client error" in diagnostic or "403 client error" in diagnostic:
+                    raise RuntimeError("model_access_denied_check_huggingface_model_terms_and_read_token")
+                if "revision" in diagnostic or "404 client error" in diagnostic:
+                    raise RuntimeError("model_revision_or_repository_unavailable")
+                if "out of memory" in diagnostic or "killed" in diagnostic:
+                    raise RuntimeError("runner_memory_limit_exceeded")
+                if "connection" in diagnostic or "timeout" in diagnostic or "temporarily unavailable" in diagnostic:
+                    raise RuntimeError("model_download_network_error")
+                raise RuntimeError("model_inference_runtime_error")
+            if not output_path.is_file():
+                raise RuntimeError("model_output_file_missing")
             outputs = [json.loads(line) for line in output_path.read_text(encoding="utf-8").splitlines() if line.strip()]
             translated = {str(row.get("id")): str(row.get("translated_text") or "").strip() for row in outputs}
             if not translated.get("body"):
@@ -104,7 +115,7 @@ def process_job(job_path: Path) -> int:
             request_json(base + "/internal/fail", token, "POST", {"job_id": job_id, "error_code": code})
         except Exception:
             pass
-        print("Translation job failed; no article content was written to workflow logs.")
+        print(f"Translation job failed ({code}); no article content was written to workflow logs.")
         return 1
 
 
