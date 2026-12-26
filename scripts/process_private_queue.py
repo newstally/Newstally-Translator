@@ -42,9 +42,9 @@ def main() -> int:
     target = str(job["target_lang"])
     source_record = job.get("source") or {}
     source_fields = {key: str(source_record.get(key) or "") for key in ("title", "summary", "body")}
-    if not source_fields["body"].strip():
-        raise RuntimeError("empty_source_article")
     try:
+        if not source_fields["body"].strip():
+            raise RuntimeError("empty_source_article")
         with tempfile.TemporaryDirectory(prefix="nt-translation-") as tmp:
             input_path = Path(tmp) / "input.jsonl"
             output_path = Path(tmp) / "output.jsonl"
