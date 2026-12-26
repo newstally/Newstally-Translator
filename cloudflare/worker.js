@@ -106,8 +106,7 @@ async function handleClaim(request, env) {
   if (!update.meta?.changes) return json({ job: null });
   try {
     const source = await b2Download(env, job.source_object_key);
-    const text = source.title + "\n\n" + (source.summary ? source.summary + "\n\n" : "") + source.body;
-    return json({ job: { ...job, attempts: Number(job.attempts) + 1, text } });
+    return json({ job: { ...job, attempts: Number(job.attempts) + 1, source: { title: source.title, summary: source.summary, body: source.body } } });
   } catch (error) {
     await env.DB.prepare("UPDATE translation_jobs SET status = 'pending', lease_until_ms = 0, last_error = 'source_read_failed', updated_at_ms = ? WHERE job_id = ?")
       .bind(Date.now(), job.job_id).run();
@@ -117,10 +116,10 @@ async function handleClaim(request, env) {
 async function handleComplete(request, env) {
   if (!authorized(request, env)) return json({ error: "unauthorized" }, 401);
   const body = await request.json().catch(() => null);
-  if (!body || typeof body.job_id !== "string" || typeof body.translated_text !== "string" || !body.translated_text.trim()) {
+  if (!body || typeof body.job_id !== "string" || typeof body.translated_body !== "string" || !body.translated_body.trim()) {
     return json({ error: "invalid_translation_payload" }, 400);
   }
-  if (body.translated_text.length > 120000) return json({ error: "translation_too_large" }, 413);
+  if ([body.translated_title, body.translated_summary, body.translated_body].some(value => String(value || "").length > 120000)) return json({ error: "translation_too_large" }, 413);
   const job = await env.DB.prepare("SELECT * FROM translation_jobs WHERE job_id = ?").bind(body.job_id).first();
   if (!job || !withinWindow(Number(job.source_published_at_ms))) return json({ error: "job_not_eligible" }, 404);
   const translatedAt = Date.now();
@@ -129,7 +128,9 @@ async function handleComplete(request, env) {
     article_id: job.article_id,
     source_language: job.source_lang,
     target_language: job.target_lang,
-    translated_text: body.translated_text,
+    translated_title: String(body.translated_title || ""),
+    translated_summary: String(body.translated_summary || ""),
+    translated_body: body.translated_body,
     model_id: String(body.model_id || "ai4bharat/indictrans2"),
     model_revision: String(body.model_revision || ""),
     translated_at_ms: translatedAt,
