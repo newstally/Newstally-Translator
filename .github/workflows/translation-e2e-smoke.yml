@@ -151,3 +151,5 @@ jobs:
           print("PASS: Hindi title and body were read back from private B2 through the public translation endpoint.")
           print("Worker Cache response statuses for two consecutive reads:", ", ".join(cache_statuses))
           PY
+
+# Validate the Worker-triggered private queue dispatch after GitHub token setup.
