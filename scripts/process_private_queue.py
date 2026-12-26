@@ -49,7 +49,7 @@ def main() -> int:
             input_path = Path(tmp) / "input.jsonl"
             output_path = Path(tmp) / "output.jsonl"
             input_path.write_text(
-                "".join(json.dumps({"id": field, "text": value}, ensure_ascii=False) + "\\n"
+                "".join(json.dumps({"id": field, "text": value}, ensure_ascii=False) + "\n"
                         for field, value in source_fields.items() if value.strip()),
                 encoding="utf-8",
             )
