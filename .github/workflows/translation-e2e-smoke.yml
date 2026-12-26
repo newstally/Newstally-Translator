@@ -89,7 +89,13 @@ jobs:
           TRANSLATION_GATEWAY_URL: https://newstally-translation-gateway.newstallyofficial.workers.dev
         run: |
           python scripts/process_private_queue.py claim "$RUNNER_TEMP/newstally-translation-job.json"
-          grep -q '"job_id"' "$RUNNER_TEMP/newstally-translation-job.json" || { echo "::error::The newly ingested test job could not be claimed."; exit 1; }
+          grep -q '"job_id"' "$RUNNER_TEMP/newstally-translation-job.json" || { echo "::error::No pending smoke-test job could be claimed."; exit 1; }
+          python - "$RUNNER_TEMP/newstally-translation-job.json" "$GITHUB_OUTPUT" <<'PY'
+          import json, sys
+          job = json.load(open(sys.argv[1], encoding="utf-8"))
+          with open(sys.argv[2], "a", encoding="utf-8") as out:
+              out.write("article_id=" + str(job["article_id"]) + "\\n")
+          PY
           echo "has_job=true" >> "$GITHUB_OUTPUT"
       - name: Install CPU inference runtime
         if: steps.claim.outputs.has_job == 'true'
@@ -114,7 +120,7 @@ jobs:
         run: python scripts/process_private_queue.py process "$RUNNER_TEMP/newstally-translation-job.json"
       - name: Verify translated article can be read back from B2
         env:
-          ARTICLE_ID: ${{ steps.ingest.outputs.article_id }}
+          ARTICLE_ID: ${{ steps.claim.outputs.article_id }}
           TRANSLATION_GATEWAY_URL: https://newstally-translation-gateway.newstallyofficial.workers.dev
         run: |
           python - <<'PY'
