@@ -15,6 +15,21 @@ function authorized(request, env) {
   const expected = env.TRANSLATION_INGEST_TOKEN;
   return !!expected && request.headers.get("authorization") === "Bearer " + expected;
 }
+async function firebaseAdminAuthorized(request, env) {
+  if (authorized(request, env)) return true;
+  const header = request.headers.get('authorization') || '';
+  const token = header.replace(/^Bearer\\s+/i, '');
+  if (!token || !env.FIREBASE_WEB_API_KEY) return false;
+  const response = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(env.FIREBASE_WEB_API_KEY), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ idToken: token }),
+  });
+  if (!response.ok) return false;
+  const result = await response.json();
+  const user = result.users && result.users[0];
+  return !!user && String(user.email || '').toLowerCase() === 'newstallyofficial@gmail.com' && user.emailVerified === true;
+}
 function safeId(value) {
   return typeof value === "string" && /^[A-Za-z0-9_-]{1,160}$/.test(value);
 }
@@ -68,7 +83,7 @@ function objectKey(env, suffix) {
   return (env.B2_PREFIX || "translations/").replace(/^\/+|\/+$/g, "") + "/" + suffix;
 }
 async function handleIngest(request, env) {
-  if (!authorized(request, env)) return json({ error: "unauthorized" }, 401);
+  if (!await firebaseAdminAuthorized(request, env)) return json({ error: "unauthorized" }, 401);
   const body = await request.json().catch(() => null);
   if (!body || !safeId(body.article_id)) return json({ error: "invalid_article_id" }, 400);
   const title = String(body.title || "").trim().slice(0, 300);
