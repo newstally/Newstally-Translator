@@ -30,7 +30,7 @@ def write_output(name: str, value: str) -> None:
     output_path = os.environ.get("GITHUB_OUTPUT")
     if output_path:
         with open(output_path, "a", encoding="utf-8") as handle:
-            handle.write(f"{name}={value}\\n")
+            handle.write(f"{name}={value}\n")
 
 
 def claim_job(destination: Path) -> int:
@@ -66,7 +66,7 @@ def process_job(job_path: Path) -> int:
             input_path = Path(tmp) / "input.jsonl"
             output_path = Path(tmp) / "output.jsonl"
             input_path.write_text(
-                "".join(json.dumps({"id": field, "text": value}, ensure_ascii=False) + "\\n"
+                "".join(json.dumps({"id": field, "text": value}, ensure_ascii=False) + "\n"
                         for field, value in source_fields.items() if value.strip()),
                 encoding="utf-8",
             )
